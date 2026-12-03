@@ -4,7 +4,16 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One PR for all minor/patch bumps; majors stay separate for manual review.
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
