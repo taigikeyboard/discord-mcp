@@ -1,6 +1,9 @@
 name: Dependabot auto-merge
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repos since 2026-12-02 (runs end in startup_failure). Dependabot PRs
+# may still raise GITHUB_TOKEN to the job permissions below.
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review]
 
@@ -17,7 +20,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # This privileged workflow only reads metadata; never check out PR code.
+      # Only reads metadata; never check out PR code.
       - name: Fetch Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
