@@ -1,6 +1,6 @@
 name: Dependabot auto-merge
-# pull_request, not pull_request_target: GitHub blocks pull_request_target on
-# public repos since 2026-12-02 (runs end in startup_failure). Dependabot PRs
+# pull_request, not pull_request_target: GitHub blocks pull_request_target by
+# default on public repos since 2026-12-02 (runs end in startup_failure). Dependabot PRs
 # may still raise GITHUB_TOKEN to the job permissions below.
 on:
   pull_request:
@@ -9,27 +9,41 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  auto-merge:
+  # Read-only token: fetch-metadata runs from the PR's own workflow file under pull_request.
+  metadata:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
+      pull-requests: read
+    outputs:
+      update-type: ${{ steps.metadata.outputs.update-type }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # Write token, but runs only gh: patch and minor updates.
+  auto-merge:
+    needs: metadata
+    if: >-
+      needs.metadata.outputs.update-type == 'version-update:semver-patch' ||
+      needs.metadata.outputs.update-type == 'version-update:semver-minor'
+    runs-on: ubuntu-latest
+    permissions:
       contents: write
       pull-requests: write
     steps:
-      # Only reads metadata; never check out PR code.
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Enable auto-merge for patch and minor updates
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
         run: gh pr merge --auto --squash "$PR_URL" --match-head-commit "$PR_HEAD_SHA"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
